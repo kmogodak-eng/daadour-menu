@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>منيو مطعم دعدور</title>
+  <script src="https://cdn.jsdelivr.net/npm/page-flip/dist/js/page-flip.browser.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #eef3f8;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 100dvh;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+    }
+
+    .book-wrapper {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      max-width: 920px;
+      padding: 12px;
+      direction: ltr;
+    }
+
+    #menu-book {
+      visibility: hidden;
+      transition: transform 0.5s ease;
+    }
+
+    .stf__wrapper {
+      background: transparent !important;
+    }
+
+    #menu-book.cover-front {
+      transform: translateX(25%);
+    }
+
+    #menu-book.cover-back {
+      transform: translateX(-25%);
+    }
+
+    .page {
+      background-color: #ffffff;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    }
+
+    .page img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* ======= وضع الموبايل السريع (Native Swipe RTL) ======= */
+    #mobile-slider {
+      display: none;
+      width: 100%;
+      max-width: 480px;
+      height: calc(100dvh - 100px);
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      direction: rtl;
+      scrollbar-width: none;
+    }
+
+    #mobile-slider::-webkit-scrollbar {
+      display: none;
+    }
+
+    .mobile-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: center;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 8px 12px;
+    }
+
+    .mobile-slide img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+      user-select: none;
+    }
+
+    /* أزرار التحكم */
+    .controls {
+      margin-top: 12px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      background: #ffffff;
+      padding: 8px 20px;
+      border-radius: 30px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+      z-index: 100;
+    }
+
+    .controls button {
+      background: #0d47a1;
+      color: #fff;
+      border: none;
+      padding: 8px 20px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+
+    .controls button:active,
+    .controls button:hover {
+      background: #1565c0;
+    }
+
+    .page-info {
+      font-size: 14px;
+      color: #222;
+      min-width: 65px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    #loading {
+      font-size: 16px;
+      color: #0d47a1;
+      font-weight: bold;
+    }
+
+    @media (max-width: 768px) {
+      .book-wrapper {
+        display: none;
+      }
+      #mobile-slider {
+        display: flex;
+      }
+      .controls {
+        position: fixed;
+        bottom: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading">جاري تجهيز المنيو...</div>
+
+  <!-- عرض الكمبيوتر (تأثير الكتاب المفتوح) -->
+  <div class="book-wrapper">
+    <div id="menu-book" class="cover-front"></div>
+  </div>
+
+  <!-- عرض الموبايل (سحب أفقي سريع وناعم) -->
+  <div id="mobile-slider"></div>
+
+  <div class="controls">
+    <button id="prevBtn">السابق</button>
+    <span class="page-info" id="pageInfo">...</span>
+    <button id="nextBtn">التالي</button>
+  </div>
+
+  <script>
+    // ======= أسماء الصور في مجلدك =======
+    const COVER_IMAGE = "cover.jpg";
+    const MENU_SPREADS = [
+      "menu1.jpg",
+      "menu2.jpg",
+      "menu3.jpg",
+      "menu4.jpg",
+      "menu5.jpg"
+    ];
+    // =====================================
+
+    function splitImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          const halfW = Math.floor(img.width / 2);
+          const h = img.height;
+
+          const makeHalf = (xOffset) => {
+            const canvas = document.createElement("canvas");
+            canvas.width = halfW;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, xOffset, 0, halfW, h, 0, 0, halfW, h);
+            return canvas.toDataURL("image/jpeg", 0.92);
+          };
+
+          resolve({
+            left: makeHalf(0),
+            right: makeHalf(halfW)
+          });
+        };
+        img.onerror = () => reject(`تعذر تحميل الصورة: ${src}`);
+        img.src = src;
+      });
+    }
+
+    function createPageElement(imgSrc, isHard = false) {
+      const div = document.createElement("div");
+      div.className = "page";
+      if (isHard) div.setAttribute("data-density", "hard");
+      const img = document.createElement("img");
+      img.src = imgSrc;
+      div.appendChild(img);
+      return div;
+    }
+
+    async function initMenuBook() {
+      const bookEl = document.getElementById("menu-book");
+      const mobileSlider = document.getElementById("mobile-slider");
+      const loadingEl = document.getElementById("loading");
+      const pageInfo = document.getElementById("pageInfo");
+      const prevBtn = document.getElementById("prevBtn");
+      const nextBtn = document.getElementById("nextBtn");
+
+      try {
+        const cover = await splitImage(COVER_IMAGE);
+        const orderedArabicPages = [cover.left]; // نبدأ بالغلاف الأمامي
+
+        for (const spreadSrc of MENU_SPREADS) {
+          const spread = await splitImage(spreadSrc);
+          orderedArabicPages.push(spread.right);
+          orderedArabicPages.push(spread.left);
+        }
+
+        orderedArabicPages.push(cover.right); // ننتهي بالغلاف الخلفي
+        const totalPages = orderedArabicPages.length;
+
+        loadingEl.style.display = "none";
+
+        // 1. إذا كان الجهاز موبايل -> نستخدم السحب السريع الناعم
+        if (window.innerWidth <= 768) {
+          orderedArabicPages.forEach((src) => {
+            const slide = document.createElement("div");
+            slide.className = "mobile-slide";
+            const img = document.createElement("img");
+            img.src = src;
+            slide.appendChild(img);
+            mobileSlider.appendChild(slide);
+          });
+
+          let currentIndex = 0;
+          const updateMobileInfo = () => {
+            pageInfo.textContent = `${currentIndex + 1} / ${totalPages}`;
+          };
+          updateMobileInfo();
+
+          mobileSlider.addEventListener("scroll", () => {
+            const slideWidth = mobileSlider.clientWidth;
+            const index = Math.round(Math.abs(mobileSlider.scrollLeft) / slideWidth);
+            if (index !== currentIndex) {
+              currentIndex = Math.min(Math.max(index, 0), totalPages - 1);
+              updateMobileInfo();
+            }
+          });
+
+          nextBtn.addEventListener("click", () => {
+            if (currentIndex < totalPages - 1) {
+              mobileSlider.scrollBy({ left: -mobileSlider.clientWidth, behavior: "smooth" });
+            }
+          });
+
+          prevBtn.addEventListener("click", () => {
+            if (currentIndex > 0) {
+              mobileSlider.scrollBy({ left: mobileSlider.clientWidth, behavior: "smooth" });
+            }
+          });
+          return;
+        }
+
+        // 2. إذا كان الجهاز كمبيوتر -> نستخدم تأثير الكتاب (StPageFlip)
+        // نضيف الصفحات بترتيب عكسي ليعمل من اليمين لليسار
+        for (let i = totalPages - 1; i >= 0; i--) {
+          const isCover = (i === 0 || i === totalPages - 1);
+          bookEl.appendChild(createPageElement(orderedArabicPages[i], isCover));
+        }
+
+        bookEl.style.visibility = "visible";
+        const allPages = document.querySelectorAll(".page");
+        const lastIndex = allPages.length - 1;
+
+        const pageFlip = new St.PageFlip(bookEl, {
+          width: 400,
+          height: 560,
+          size: "stretch",
+          minWidth: 260,
+          maxWidth: 460,
+          minHeight: 380,
+          maxHeight: 650,
+          showCover: true,
+          startPage: lastIndex,
+          maxShadowOpacity: 0.4,
+          mobileScrollSupport: false,
+          flippingTime: 600
+        });
+
+        pageFlip.loadFromHTML(allPages);
+
+        const updateLayout = (currentIndex) => {
+          const arabicPageNum = totalPages - currentIndex;
+          pageInfo.textContent = `${arabicPageNum} / ${totalPages}`;
+
+          bookEl.classList.remove("cover-front", "cover-back");
+          if (currentIndex === lastIndex) {
+            bookEl.classList.add("cover-front");
+          } else if (currentIndex === 0) {
+            bookEl.classList.add("cover-back");
+          }
+        };
+
+        pageFlip.on("flip", (e) => updateLayout(e.data));
+        updateLayout(lastIndex);
+
+        nextBtn.addEventListener("click", () => pageFlip.flipPrev());
+        prevBtn.addEventListener("click", () => pageFlip.flipNext());
+
+      } catch (err) {
+        loadingEl.textContent = err + " — تأكد من وجود الصور بجانب ملف index.html وبنفس الأسماء.";
+        loadingEl.style.color = "#c62828";
+      }
+    }
+
+    initMenuBook();
+  </script>
+</body>
+</html>
